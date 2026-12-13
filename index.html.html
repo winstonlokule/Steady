@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STEADY</title>
+<meta name="theme-color" content="#5b34c7">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STEADY">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%235b34c7%27/%3E%3Cpath d=%27M16 42h32M22 32h20M28 22h8%27 stroke=%27white%27 stroke-width=%278%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+[hidden]{display:none!important}
+body{margin:0}
+:root{color-scheme:light}
+/* Layout: one narrow column, four tabs (Day, Plan, History, Progress). Purple accent comes from the reference videos. */
+:root{
+  --bg:#f3f3f0; --surface:#ffffff; --ink:#17181c; --muted:#5d6068; --line:#dcdcd6;
+  --accent:#5b34c7; --accent-ink:#ffffff; --accent-soft:#ebe4fb; --good:#1f7a4d; --warn:#9a5600;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1013; --surface:#18191e; --ink:#ecedf0; --muted:#9a9ca6; --line:#2a2c33;
+  --accent:#a68bff; --accent-ink:#14102a; --accent-soft:#2a2342; --good:#52c28a; --warn:#e0a24a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1013; --surface:#18191e; --ink:#ecedf0; --muted:#9a9ca6; --line:#2a2c33;
+  --accent:#a68bff; --accent-ink:#14102a; --accent-soft:#2a2342; --good:#52c28a; --warn:#e0a24a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:2.1rem;line-height:1.05}
+h2{font-size:1.5rem}
+h3{font-size:1.15rem}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+header{display:flex;flex-direction:column;gap:4px}
+.eyebrow{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+nav{display:flex;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding-block:8px;z-index:5;border-bottom:1px solid var(--line)}
+nav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);font:600 .95rem var(--body);padding:10px 6px;border-radius:8px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.tab{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.hero{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.hero .big{font:700 3rem/1 var(--display)}
+.hero.off{background:var(--surface);color:var(--ink);border:2px solid var(--accent)}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent-ink);border-radius:99px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.stat b{display:block;font:700 1.7rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{font-size:.78rem;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+ul.ex{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ul.ex li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+ul.ex li:last-child{border-bottom:0}
+ul.ex .t{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.scroll{overflow-x:auto}
+.time{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.78rem;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:transparent;border:1px solid var(--good);color:var(--good)}
+.pill.off{background:transparent;border:1px solid var(--line);color:var(--muted)}
+label{display:flex;flex-direction:column;gap:4px;font-size:.84rem;font-weight:600;min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input:disabled,select:disabled{opacity:.55}
+textarea{resize:vertical;min-height:64px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.btn{border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:600 .95rem var(--body);padding:11px 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.small{padding:6px 10px;font-size:.8rem}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.daynav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:8px;align-items:center}
+.daynav .btn{padding:9px 0}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;min-width:0;position:relative}
+.chip small{font-size:.66rem;color:var(--muted);letter-spacing:.04em}
+.chip b{font:700 1.15rem/1 var(--display)}
+.chip.sel{border-color:var(--accent);background:var(--accent-soft)}
+.chip.today b{color:var(--accent)}
+.chip.dayoff{border-style:dashed}
+.chip i{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--good)}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.exrow{display:grid;grid-template-columns:minmax(0,1.3fr) 104px minmax(0,1fr) 68px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.exrow:last-child{border-bottom:0}
+.exrow .n{display:flex;flex-direction:column;min-width:0}
+.exrow .n small{color:var(--muted)}
+.exrow input,.exrow select{padding:7px 8px}
+.exrow.s-done .n span{color:var(--good)}
+.exrow.s-skip .n span{text-decoration:line-through;color:var(--muted)}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.checks label{flex-direction:row;align-items:center;gap:8px;font-weight:500;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+.checks input{width:auto}
+.hist{display:flex;flex-direction:column}
+.hist .h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.hist .h:last-child{border-bottom:0}
+.grid49{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cell{border:1px solid var(--line);border-top-width:4px;background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font:inherit;min-width:0;position:relative}
+.cell b{font:700 1.05rem/1.1 var(--display)}
+.cell small{font-size:.6rem;color:var(--muted);letter-spacing:.03em}
+.cell.p0{border-top-color:var(--accent)}
+.cell.p1{border-top-color:var(--good)}
+.cell.p2{border-top-color:var(--warn)}
+.cell.today{background:var(--accent-soft)}
+.cell.dayoff{border-style:dashed;border-top-style:solid}
+.cell i{position:absolute;top:2px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--good)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted)}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.phase{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
+.phase.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart .ax{stroke:var(--line);stroke-width:1}
+svg.chart .ln{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-linejoin:round}
+svg.chart .pt{fill:var(--accent)}
+svg.chart text{fill:var(--muted);font:11px var(--body)}
+.goal{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.goal i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.gh{font-size:.62rem;color:var(--muted);text-align:center;letter-spacing:.06em;text-transform:uppercase}
+.cell.brk{background:var(--bg);border-top-color:var(--line);opacity:.8}
+.cell .mo{color:var(--accent);font-weight:600}
+@media (max-width:520px){
+  .exrow{grid-template-columns:104px minmax(0,1fr) 64px}
+  .exrow .n{grid-column:1/-1}
+  h1{font-size:1.8rem}
+}
+@media (prefers-reduced-motion:no-preference){nav button{transition:background .15s}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Strength and stability · 49 days</span>
+    <h1>STEADY</h1>
+    <p class="muted small" id="dbnote"></p>
+  </header>
+
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="day" aria-selected="true">Day</button>
+    <button role="tab" data-tab="plan" aria-selected="false">Plan</button>
+    <button role="tab" data-tab="history" aria-selected="false">History</button>
+    <button role="tab" data-tab="progress" aria-selected="false">Progress</button>
+  </nav>
+
+  <!-- DAY -->
+  <section class="tab" id="tab-day">
+    <div class="daynav">
+      <button class="btn ghost" id="prev-day" aria-label="Previous day">‹</button>
+      <input type="date" id="day-date" aria-label="Choose a day">
+      <button class="btn ghost" id="next-day" aria-label="Next day">›</button>
+      <button class="btn" id="go-today">Today</button>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="hero" id="hero"></div>
+    <div class="stats" id="stats"></div>
+    <div class="card" id="day-card">
+      <p class="muted small" id="day-hint"></p>
+      <div id="day-plan"></div>
+      <div class="checks" id="day-habits"></div>
+      <div class="row">
+        <label>Energy (1 low, 5 high)<select id="day-energy"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      </div>
+      <label>Notes<textarea id="day-notes" placeholder="How it felt, what to change next time"></textarea></label>
+      <p class="small muted" id="save-msg" aria-live="polite"></p>
+    </div>
+    <div class="card">
+      <h3>Timetable for this day</h3>
+      <div class="scroll"><table id="day-tt"></table></div>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section class="tab" id="tab-plan" hidden>
+    <div class="card">
+      <h2>All 49 days</h2>
+      <p class="muted small">Tap any day to see its plan or log it. Each row is one 7-day cycle.</p>
+      <div class="grid49" id="grid49"></div>
+      <div class="legend">
+        <span>BOD body</span><span>WGT weights</span><span>RST rest</span><span>LGT light</span><span>OFF full rest</span><span>BRK rest week</span>
+        <span>Dashed edge: day off work</span><span>Green dot: logged</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>The three blocks</h2>
+      <p class="muted small">Read from your notes as 7 × 7 = 49 days: 21 masculine, 21 feminine, 7 alignment.</p>
+      <div class="phases" id="phases"></div>
+      <label style="max-width:240px">Day 1 starts on (a Tuesday)<input type="date" id="start-date" disabled></label>
+      <div class="actions"><button class="btn ghost small" id="start-edit" type="button">Change start date</button></div>
+      <p class="small muted" id="start-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>Days off work</h2>
+      <p class="muted small">Sundays and Kenyan public holidays skip the work prep (ironing, tea-and-go, shoes). Saturdays are short work days, 9:00 to 14:15, with a 6:30 wake-up. Flip any day on the Day tab.</p>
+      <ul class="ex" id="offlist"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Rest week</h2>
+      <p class="muted small">No work routine and no training on these dates. The Day numbers skip over them, so your week picks up exactly where it stopped.</p>
+      <div class="row"><label>From<input type="date" id="brk-from"></label><label>To<input type="date" id="brk-to"></label></div>
+      <div class="actions"><button class="btn ghost small" id="brk-clear" type="button">Remove rest week</button></div>
+      <p class="small muted" id="brk-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>The 7-day cycle</h2>
+      <p class="muted small">Your week runs Tuesday (Day 1) to Monday (Day 7). Do the morning block and the evening workout together or apart, at any time that suits you. Log each activity on its own.</p>
+      <div class="scroll"><table>
+        <tr><th>Day</th><th>Morning block</th><th>Workout</th></tr>
+        <tr><td><b>1</b> Tue · Body</td><td>Planks, wall-lean seat, read 5 pages</td><td>6 push-up variations, 4 pull-up grips, biceps</td></tr>
+        <tr><td><b>2</b> Wed · Weights</td><td>Same</td><td>Deadlift, squats, shoulder press, back pull, tricep overhead drop, sit-ups, biceps</td></tr>
+        <tr><td><b>3</b> Thu · Rest</td><td>Same</td><td>Sit-ups, stability finisher, and the five holds from Day 13</td></tr>
+        <tr><td><b>4</b> Fri · Body</td><td>Same</td><td>Repeat Day 1</td></tr>
+        <tr><td><b>5</b> Sat · Weights</td><td>Same</td><td>Repeat Day 2</td></tr>
+        <tr><td><b>6</b> Sun · Light</td><td>Same</td><td>Bar hang, pull-up position holds, sit-ups, stability finisher, and the five holds from Day 13</td></tr>
+        <tr><td><b>7</b> Mon · Full rest</td><td>Easy stretch or walk, read 5 pages</td><td>Nothing. Total rest.</td></tr>
+      </table></div>
+    </div>
+
+    <div class="cols">
+      <div class="card"><h3>Work day, Mon to Fri</h3><div class="scroll"><table id="tt-work"></table></div>
+        <p class="muted small">If work starts early, shorten the morning block to planks and wall seat.</p></div>
+      <div class="card"><h3>Saturday, work 9:00 to 14:15</h3><div class="scroll"><table id="tt-sat"></table></div>
+        <p class="muted small">Assumes the same 1 hr 15 min trip home. Adjust if different.</p></div>
+      <div class="card"><h3>Day off</h3><div class="scroll"><table id="tt-off"></table></div></div>
+    </div>
+
+    <div class="card">
+      <h3>Stability finisher</h3>
+      <p class="muted small">Day 3 and Day 6 evenings. Two rounds.</p>
+      <ul class="ex">
+        <li><span>Wall hold</span><span class="t">20 s, then as long as you can</span></li>
+        <li><span>Heavy calf hold</span><span class="t">20 s</span></li>
+        <li><span>Doorway push, then pull</span><span class="t">20 s each</span></li>
+        <li><span>Straight-arm bar hang</span><span class="t">as long as you can</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Five holds from Day 13</h2>
+      <p class="muted small">From the Shaolin holds video, built for a beginner. Done at the end of Day 3 and Day 6, 3 sets each, 45 to 60 seconds of rest. The wall sit from the video is already your morning wall-lean seat.</p>
+      <div class="scroll"><table>
+        <tr><th>Hold</th><th>Days 13–19</th><th>Days 20–26</th><th>Day 27 on</th></tr>
+        <tr><td>Hollow body hold</td><td>3 × 15 s, knees bent</td><td>3 × 20 s, one leg out</td><td>3 × 30 s, both legs out</td></tr>
+        <tr><td>Horse stance</td><td>3 × 20 s, quarter depth</td><td>3 × 30 s, half depth</td><td>3 × 60 s, thighs parallel</td></tr>
+        <tr><td>Bottom push-up hold</td><td>3 × 15 s, hands on a chair</td><td>3 × 20 s, on the floor</td><td>3 × 30 s, an inch off the floor</td></tr>
+        <tr><td>Bear crawl hold</td><td>3 × 15 s</td><td>3 × 30 s</td><td>3 × 60 s</td></tr>
+        <tr><td>Iron bridge</td><td>3 × 20 s, hip bridge</td><td>3 × 30 s, hip bridge</td><td>3 × 30–45 s, toward a full arch</td></tr>
+      </table></div>
+      <p class="muted small">Stop a set when form breaks. Sharp pain means stop. Move up a week only when every set feels controlled.</p>
+    </div>
+
+    <div class="card">
+      <h2>How to progress</h2>
+      <ul class="ex">
+        <li><span><b>Days 1–21</b> Base</span><span class="t">Bodyweight 2 × 10, weights 3 × 10. Stop 2 reps before failure.</span></li>
+        <li><span><b>Days 22–42</b> Build</span><span class="t">Add a set, or 2.5 kg once every set hits 10 clean reps.</span></li>
+        <li><span><b>Days 43–49</b> Consolidate</span><span class="t">Base volume again, then test your numbers.</span></li>
+      </ul>
+      <p class="muted small">You don't have to finish every activity yet. Log what you did as Done or Partial, and what you couldn't as Skipped. The History tab shows how close you are to doing all of them by Day 21.</p>
+      <p class="muted small">No squat rack, so keep squats moderate: clean the bar to your shoulders, or hold the dumbbells.</p>
+    </div>
+
+    <div class="card">
+      <h2>Fuel and rest</h2>
+      <ul class="ex">
+        <li><span>Protein every meal</span><span class="t">eggs, beans, fish, chicken, milk</span></li>
+        <li><span>Daily protein target</span><span class="t">1.6–2 g per kg bodyweight</span></li>
+        <li><span>Eat a bit more than you burn</span><span class="t">add rice, ugali or potatoes</span></li>
+        <li><span>Sleep</span><span class="t">in bed 23:00, up 6:00 on work days</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="tab" id="tab-history" hidden>
+    <div class="card">
+      <h2>Activities done so far</h2>
+      <p class="muted small" id="goal-text"></p>
+      <div class="goal"><i id="goal-bar"></i></div>
+      <div class="scroll"><table id="act-table"></table></div>
+    </div>
+    <div class="card"><h3>Recent sessions</h3><div class="hist" id="hist"></div></div>
+  </section>
+
+  <!-- PROGRESS -->
+  <section class="tab" id="tab-progress" hidden>
+    <div class="card">
+      <h2>Fortnightly check-in</h2>
+      <p class="muted small" id="next-checkin"></p>
+      <div class="row">
+        <label>Date<input type="date" id="ci-date"></label>
+        <label>Weight (kg)<input type="number" step="0.1" min="20" max="250" id="ci-kg" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <label>Max push-ups<input type="number" min="0" id="ci-push" inputmode="numeric"></label>
+        <label>Max pull-ups<input type="number" min="0" id="ci-pull" inputmode="numeric"></label>
+        <label>Plank (sec)<input type="number" min="0" id="ci-plank" inputmode="numeric"></label>
+        <label>Wall seat (sec)<input type="number" min="0" id="ci-wall" inputmode="numeric"></label>
+        <label>Bar hang (sec)<input type="number" min="0" id="ci-hang" inputmode="numeric"></label>
+      </div>
+      <div class="actions"><button class="btn" id="ci-save">Save check-in</button><span id="ci-msg" class="small muted"></span></div>
+    </div>
+    <div class="card"><h3>Weight</h3><div id="chart"></div></div>
+    <div class="card"><h3>Check-in history</h3><div class="scroll"><table id="ci-table"></table></div></div>
+    <div class="card">
+      <h2>Backup and move</h2>
+      <p class="muted small">Your data lives in this browser on this device. Back it up now and then. Use the same steps to move to a new phone or browser.</p>
+      <div class="actions"><button class="btn" id="bk-copy" type="button">Copy backup</button><button class="btn ghost" id="bk-download" type="button">Download file</button></div>
+      <label>Backup text<textarea id="bk-text" placeholder="Your backup appears here. To restore, paste one here or choose a file below."></textarea></label>
+      <label>Restore from file<input type="file" id="bk-file" accept=".json,application/json"></label>
+      <div class="actions"><button class="btn ghost" id="bk-restore" type="button">Restore</button><span class="small muted" id="bk-msg" aria-live="polite"></span></div>
+      <p class="small muted">Restoring replaces everything on this device with the backup.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var DAYMS=86400000, DEFAULT_START="2026-12-01";
+var HOLIDAYS_KE={"2026-12-12":"Jamhuri Day","2026-12-25":"Christmas Day","2026-12-26":"Boxing Day","2027-01-01":"New Year's Day"};
+var state={start:DEFAULT_START,over:{},brk:{from:"2026-12-27",to:"2027-01-02"},sessions:{},checkins:{}};
+var $=function(id){return document.getElementById(id)};
+function pad(n){return String(n).padStart(2,"0")}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function parse(s){var p=s.split("-").map(Number);return new Date(p[0],p[1]-1,p[2])}
+function fmt(s,long){return parse(s).toLocaleDateString("en-GB",long?{weekday:"long",day:"numeric",month:"long"}:{weekday:"short",day:"numeric",month:"short"})}
+function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return ymd(d)}
+function rawIndex(s){return Math.round((parse(s)-parse(state.start))/DAYMS)}
+function brkOn(){return !!(state.brk&&state.brk.from&&state.brk.to&&state.brk.to>=state.brk.from)}
+function brkLen(){return brkOn()?Math.round((parse(state.brk.to)-parse(state.brk.from))/DAYMS)+1:0}
+function inBreak(s){return brkOn()&&s>=state.brk.from&&s<=state.brk.to}
+/* Plan day number (0-based). Rest-week dates are skipped, so dates after the break count on from where it stopped. */
+function dayIndex(s){var r=rawIndex(s);if(brkOn()&&s>state.brk.to)r-=brkLen();return r}
+function dateOfDay(n){var r=n;if(brkOn()&&addDays(state.start,n)>=state.brk.from)r=n+brkLen();return addDays(state.start,r)}
+function planN(s){return inBreak(s)?rawIndex(state.brk.from)-1:dayIndex(s)}
+function todayS(){return ymd(new Date())}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
+var sel=todayS();
+
+/* ---------- plan data ---------- */
+var READ={n:"Read 5 pages",t:"5 pages or 10 min"};
+var GROW={n:"Personal growth",t:"45 min"};
+var AM=[{n:"Planks",t:"10 min total"},{n:"Wall-lean seat (90°)",t:"5–10 min total"},READ];
+var PUSH=["Finger push-ups","Knuckle push-ups","Back-hand push-ups","Jump push-ups","Wide push-ups (each arm)","Wide knuckle push-ups"].map(function(n){return{n:n,t:"2 × 10"}});
+var PULL=["Pull-ups, lock outside (normal)","Pull-ups, lock outside, tricep","Pull-ups, lock inside","Pull-ups, lock inside, tricep"].map(function(n){return{n:n,t:"2 × 10"}});
+var STAB=[{n:"Wall hold",t:"2 × 20 s+"},{n:"Heavy calf hold",t:"2 × 20 s"},{n:"Doorway push, then pull",t:"2 × 20 s each"}];
+var LIFTS=[{n:"Deadlift",t:"3 × 10",kg:1},{n:"Squats",t:"3 × 10",kg:1},{n:"Shoulder press",t:"3 × 10",kg:1},{n:"Back pull (bent-over row)",t:"3 × 10",kg:1},{n:"Tricep overhead drop",t:"3 × 10",kg:1},{n:"Sit-ups",t:"3 × 15"},{n:"Biceps curls",t:"3 × 10",kg:1}];
+var BODY_PM=PUSH.concat(PULL,[{n:"Biceps curls",t:"3 × 10",kg:1}]);
+var CYCLE=[
+ {key:"body",name:"Bodyweight day",am:AM,pm:BODY_PM},
+ {key:"weights",name:"Weights day",am:AM,pm:LIFTS},
+ {key:"rest",name:"Rest day + sit-ups",am:AM,pm:[{n:"Sit-ups",t:"3 × 15"}].concat(STAB,[{n:"Straight-arm bar hang",t:"2 × max"}])},
+ {key:"body",name:"Bodyweight day",am:AM,pm:BODY_PM},
+ {key:"weights",name:"Weights day",am:AM,pm:LIFTS},
+ {key:"light",name:"Light day",am:AM,pm:[{n:"Straight-arm bar hang",t:"3 × max"},{n:"Pull-up position holds (top, middle)",t:"3 × 10 s"},{n:"Sit-ups",t:"3 × 15"}].concat(STAB)},
+ {key:"off",name:"Full rest",am:[READ],pm:[]}
+];
+var ABBR={body:"BOD",weights:"WGT",rest:"RST",light:"LGT",off:"OFF","break":"BRK"};
+var PHASES=[
+ {name:"Masculine",from:0,to:20,note:"Base. Learn the moves, 2 sets, clean reps."},
+ {name:"Feminine",from:21,to:41,note:"Build. Add a set or a little weight."},
+ {name:"Alignment",from:42,to:48,note:"Consolidate, then test your numbers."}
+];
+function phaseIdx(n){for(var i=0;i<PHASES.length;i++)if(n>=PHASES[i].from&&n<=PHASES[i].to)return i;return -1}
+
+var HOLDS_START=12;
+var HOLDS=[
+ {n:"Hollow body hold",t:["3 × 15 s, knees bent","3 × 20 s, one leg extended","3 × 30 s, both legs extended"]},
+ {n:"Horse stance",t:["3 × 20 s, quarter depth","3 × 30 s, half depth","3 × 60 s, thighs parallel"]},
+ {n:"Bottom push-up hold",t:["3 × 15 s, hands on a chair","3 × 20 s, on the floor","3 × 30 s, one inch off the floor"]},
+ {n:"Bear crawl hold",t:["3 × 15 s","3 × 30 s","3 × 60 s"]},
+ {n:"Iron bridge",t:["3 × 20 s, hip bridge","3 × 30 s, hip bridge","3 × 30–45 s, aim for full arch"]}
+];
+function holdsFor(n){var w=Math.min(2,Math.floor((n-HOLDS_START)/7));return HOLDS.map(function(h){return{n:h.n,t:h.t[w]}})}
+var BREAK_C={key:"break",name:"Rest week",am:[],pm:[]};
+function cycleFor(s){if(inBreak(s))return BREAK_C;var n=dayIndex(s);return n<0?CYCLE[0]:CYCLE[((n%7)+7)%7]}
+function planFor(s){
+  var c=cycleFor(s),n=dayIndex(s),pm=c.pm;
+  if(n>=HOLDS_START&&(c.key==="rest"||c.key==="light"))pm=pm.concat(holdsFor(n));
+  return{c:c,am:c.am,pm:pm,daily:c.key==="break"?[]:[GROW]};
+}
+
+/* ---------- work days vs days off ---------- */
+function naturalOff(s){return parse(s).getDay()===0||!!HOLIDAYS_KE[s]}
+function isOff(s){var o=state.over[s];if(o==="work")return false;if(o==="off")return true;if(inBreak(s))return true;return naturalOff(s)}
+function offReason(s){
+  if(!isOff(s))return"";
+  if(state.over[s]==="off")return"Day off";
+  if(inBreak(s))return"Rest week";
+  if(HOLIDAYS_KE[s])return HOLIDAYS_KE[s];
+  if(parse(s).getDay()===0)return"Sunday";
+  return"Day off";
+}
+function toggleOff(s){
+  flushNow();
+  var nat=naturalOff(s);
+  if(isOff(s)){if(nat)state.over[s]="work";else delete state.over[s]}
+  else{if(nat)delete state.over[s];else state.over[s]="off"}
+  saveSettings();renderDay();renderStrip();renderGrid();
+}
+
+/* ---------- timetables ---------- */
+function kindOf(s){return isOff(s)?"off":(parse(s).getDay()===6?"sat":"work")}
+function ttRows(kind,amLabel,workLabel,tomorrowWork){
+  if(kind==="work")return[
+   ["6:00","Wake, water"],["6:05",amLabel],["6:25","Read 5 pages (about 10 min)"],["6:35","Iron the day's outfit"],["6:55","Dress, pack bag, cup of tea"],
+   ["17:30","Leave work"],["18:45","Home: change, water, snack"],["19:00","Start something that cooks by itself"],["19:10",workLabel],["20:10","Shower"],
+   ["20:30","Finish and eat dinner, pack lunch"],["21:10","Brush shoes"],["21:20","Lay out clothes, pack bag"],
+   ["21:30","Personal growth, 45 min: AI skills, business, growth"],["22:15","Wind down, no screens"],["23:00","Sleep"]];
+  if(kind==="sat")return[
+   ["6:30","Wake, water (6:00 also works)"],["6:35",amLabel],["6:55","Read 5 pages (about 10 min)"],["7:05","Iron the day's outfit"],["7:25","Dress, pack bag, cup of tea"],
+   ["14:15","Leave work"],["15:30","Home: change, water, snack"],["16:00","Start something that cooks by itself"],["16:10",workLabel],["17:10","Shower"],
+   ["17:30","Eat dinner"],["18:30","Personal growth, 45 min: AI skills, business, growth"],["19:15","Free time, rest, personal projects"],["23:00","Sleep (tomorrow is a day off)"]];
+  var r=[["Any time","Wake when rested. No alarm, no work prep."],["Any time",amLabel+", then read 5 pages"],["Any time",workLabel+(/exercises|Workout/.test(workLabel)?" (can be done in one go with the morning block)":"")],
+   ["Any time","Personal growth, 45 min: AI skills, business, growth"],["Any time","Free time, personal projects, rest"]];
+  if(tomorrowWork)r.push(["Evening","Get ready for tomorrow: iron outfit, brush shoes, pack bag"]);
+  r.push(["23:00","Sleep"]);return r;
+}
+function fillTable(t,rows){clear(t);rows.forEach(function(r){var tr=el("tr");tr.appendChild(el("td","time",r[0]));tr.appendChild(el("td",null,r[1]));t.appendChild(tr)})}
+function timetableFor(s){
+  var p=planFor(s),k=p.c.key;
+  if(k==="break")return[["Any time","Wake when rested. No alarm."],["Any time","Rest week: no work, no training, no routines."],["Any time","Sleep, rest, personal time"]];
+  var offC=(k==="off"||k==="break");
+  var am=offC?"Easy stretch or a short walk":"Morning block: planks + wall-lean seat";
+  var wk=k==="break"?"Rest week: no training":(k==="off"?"Free time, rest":(p.c.name+", "+p.pm.length+" exercises"));
+  return ttRows(kindOf(s),am,wk,!isOff(addDays(s,1)));
+}
+
+/* ---------- storage ---------- */
+var store=null, dbSettings=null;
+function makeLocal(){
+  var mem={};
+  function rd(k){try{var v=localStorage.getItem("ssl:"+k);return v?JSON.parse(v):(mem[k]||{})}catch(e){return mem[k]||{}}}
+  function wr(k,v){mem[k]=v;try{localStorage.setItem("ssl:"+k,JSON.stringify(v))}catch(e){}}
+  var subs={};
+  function fire(k){(subs[k]||[]).forEach(function(f){f(rd(k))})}
+  return{
+    watch:function(k,cb){(subs[k]=subs[k]||[]).push(cb);cb(rd(k))},
+    put:function(k,id,data){var o=rd(k);o[id]=data;wr(k,o);fire(k);return Promise.resolve()},
+    del:function(k,id){var o=rd(k);delete o[id];wr(k,o);fire(k);return Promise.resolve()}
+  };
+}
+function makeDb(db){
+  return{
+    watch:function(k,cb){db.collection(k).onSnapshot(function(snap){var o={};snap.docs.forEach(function(d){o[d.id]=d.data()});cb(o)},function(){})},
+    put:function(k,id,data){return db.collection(k).doc(id).set(data)},
+    del:function(k,id){return db.collection(k).doc(id).delete()}
+  };
+}
+function saveSettings(){
+  var v={start:state.start,over:state.over,brk:state.brk};
+  try{localStorage.setItem("ssl:settings",JSON.stringify(v))}catch(e){}
+  if(dbSettings)dbSettings.set(v).catch(function(){});
+}
+function loadLocalSettings(){
+  try{var v=JSON.parse(localStorage.getItem("ssl:settings")||"null");if(v){if(v.start)state.start=v.start;if(v.over)state.over=v.over;if(v.brk)state.brk=v.brk}}catch(e){}
+}
+
+/* ---------- tabs ---------- */
+var TABS=["day","plan","history","progress"], ALIAS={today:"day",log:"history"};
+function showTab(name){
+  name=ALIAS[name]||name;
+  if(TABS.indexOf(name)<0)name="day";
+  TABS.forEach(function(t){
+    $("tab-"+t).hidden=t!==name;
+    document.querySelector('nav [data-tab="'+t+'"]').setAttribute("aria-selected",String(t===name));
+  });
+  if(location.hash!=="#"+name){try{history.replaceState(null,"","#"+name)}catch(e){location.hash=name}}
+}
+document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){showTab(b.dataset.tab)})});
+window.addEventListener("hashchange",function(){showTab(location.hash.slice(1))});
+
+/* ---------- selected day ---------- */
+function selectDate(s,toDay){
+  flushNow();
+  sel=s;renderDay();renderStrip();
+  if(toDay){showTab("day");window.scrollTo({top:0,behavior:"smooth"})}
+}
+$("prev-day").addEventListener("click",function(){selectDate(addDays(sel,-1))});
+$("next-day").addEventListener("click",function(){selectDate(addDays(sel,1))});
+$("go-today").addEventListener("click",function(){selectDate(todayS())});
+$("day-date").addEventListener("change",function(e){if(e.target.value)selectDate(e.target.value)});
+
+function loggedCount(){return Object.keys(state.sessions).filter(function(d){return dayIndex(d)>=0}).length}
+function streak(){
+  var n=0,d=todayS(),first=true;
+  while(dayIndex(d)>=0){
+    if(inBreak(d)){d=addDays(d,-1);first=false;continue}
+    if(state.sessions[d])n++;else if(!first)break;
+    first=false;d=addDays(d,-1);
+  }
+  return n;
+}
+function nextCheckin(){
+  var keys=Object.keys(state.checkins).sort();
+  if(!keys.length)return{date:state.start,first:true};
+  return{date:addDays(keys[keys.length-1],14),first:false};
+}
+function renderStats(){
+  var t=todayS(),n=planN(t),s=$("stats");clear(s);
+  var nc=nextCheckin(),ds=Math.round((parse(nc.date)-parse(t))/DAYMS);
+  [[String(loggedCount()),"days logged"],[String(streak()),"day streak"],[n<0?"–":String(Math.max(0,48-n)),"days left"],[ds<=0?"Due":String(ds),ds<=0?"check-in due now":"days to check-in"]].forEach(function(p){
+    var d=el("div","stat");d.appendChild(el("b",null,p[0]));d.appendChild(el("span",null,p[1]));s.appendChild(d)});
+}
+function renderStrip(){
+  var st=$("strip");clear(st);
+  for(var i=-3;i<=3;i++){
+    var d=addDays(sel,i),n=dayIndex(d),c=cycleFor(d);
+    var b=el("button","chip"+(d===sel?" sel":"")+(d===todayS()?" today":"")+(isOff(d)?" dayoff":""));
+    b.type="button";
+    b.setAttribute("aria-label",fmt(d,true)+", "+c.name);
+    b.appendChild(el("small",null,parse(d).toLocaleDateString("en-GB",{weekday:"short"})));
+    b.appendChild(el("b",null,String(parse(d).getDate())));
+    b.appendChild(el("small",null,n<0?"–":ABBR[c.key]));
+    if(state.sessions[d])b.appendChild(el("i"));
+    (function(dd){b.addEventListener("click",function(){selectDate(dd)})})(d);
+    st.appendChild(b);
+  }
+  renderStats();
+}
+
+/* ---------- day view with per-activity logging ---------- */
+var rows=[], habitBoxes={}, timer=null, dirty=false, writing=false, pending=null;
+function stOf(e){return e.s||((e.d||e.kg!=null)?"done":"")}
+function findSaved(saved,name,block){
+  if(!saved||!saved.ex)return null;
+  return saved.ex.filter(function(e){return e.n===name&&(e.b?e.b===block:(e.k||"").indexOf(block)===0)})[0]||null;
+}
+function setMsg(t){$("save-msg").textContent=t}
+function markDirty(){
+  dirty=true;setMsg("Saving…");
+  rows.forEach(function(r){r.row.className="exrow"+(r.st.value?" s-"+r.st.value:"")});
+  clearTimeout(timer);timer=setTimeout(flushNow,600);
+}
+function buildDoc(){
+  var n=dayIndex(sel),c=cycleFor(sel);
+  var ex=[];
+  rows.forEach(function(r){
+    var s=r.st.value,d=r.a.value.trim(),kg=(r.kg&&r.b.value!=="")?Number(r.b.value):null;
+    if(s||d||kg!=null){var o={n:r.n,b:r.block,s:s,d:d};if(kg!=null)o.kg=kg;ex.push(o)}
+  });
+  var habits={};var any=false;
+  Object.keys(habitBoxes).forEach(function(k){habits[k]=habitBoxes[k].checked;if(habits[k])any=true});
+  var energy=Number($("day-energy").value)||0,notes=$("day-notes").value.trim().slice(0,1000);
+  var empty=!ex.length&&!any&&!energy&&!notes;
+  return{date:sel,empty:empty,doc:{date:sel,dayNo:(n>=0&&!inBreak(sel))?n+1:0,type:c.key,typeName:c.name,off:isOff(sel),habits:habits,ex:ex,energy:energy,notes:notes,ts:Date.now()}};
+}
+function flushNow(){
+  clearTimeout(timer);
+  if(!dirty)return;
+  dirty=false;
+  var b=buildDoc();
+  pending={date:b.date,doc:b.doc,del:b.empty};
+  drain();
+}
+function drain(){
+  if(writing||!pending)return;
+  var p=pending;pending=null;writing=true;
+  var pr=p.del?(state.sessions[p.date]?store.del("sessions",p.date):Promise.resolve()):store.put("sessions",p.date,p.doc);
+  pr.then(function(){
+    if(p.del)delete state.sessions[p.date];else state.sessions[p.date]=p.doc;
+    if(!dirty&&!pending)setMsg("All changes saved.");
+    renderStrip();renderGrid();renderHistory();
+  }).catch(function(){setMsg("Could not save. You may only have view access.")}).then(function(){writing=false;drain()});
+}
+window.addEventListener("pagehide",flushNow);
+document.addEventListener("visibilitychange",function(){if(document.hidden)flushNow()});
+
+function renderBlock(box,title,items,block,saved,editable){
+  if(!items.length)return;
+  var head=el("div","bh");head.appendChild(el("h3",null,title));
+  var mine=[];
+  if(editable){
+    var all=el("button","btn ghost small","Mark all done");all.type="button";
+    all.addEventListener("click",function(){mine.forEach(function(r){if(!r.st.value)r.st.value="done"});markDirty()});
+    head.appendChild(all);
+  }
+  box.appendChild(head);
+  items.forEach(function(x){
+    var prev=findSaved(saved,x.n,block);
+    var row=el("div","exrow"),nm=el("div","n");
+    nm.appendChild(el("span",null,x.n));nm.appendChild(el("small",null,"Target "+x.t));
+    var st=el("select");[["","Not logged"],["done","Done"],["part","Partial"],["skip","Skipped"]].forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];st.appendChild(op)});
+    st.setAttribute("aria-label",x.n+" status");st.value=prev?stOf(prev):"";
+    var a=el("input");a.type="text";a.placeholder=block==="daily"?"What you worked on":"Actual (e.g. 6, 5)";a.setAttribute("aria-label",x.n+" actual");a.value=prev&&prev.d?prev.d:"";
+    var b=el("input");b.type="number";b.step="0.5";b.min="0";b.placeholder="kg";b.setAttribute("aria-label",x.n+" weight in kg");b.value=prev&&prev.kg!=null?prev.kg:"";
+    if(!x.kg){b.disabled=true;b.style.visibility="hidden"}
+    [st,a,b].forEach(function(c){
+      if(!editable)c.disabled=true;
+      c.addEventListener("change",markDirty);
+    });
+    a.addEventListener("input",function(){if(!st.value&&a.value.trim())st.value="part";markDirty()});
+    row.className="exrow"+(st.value?" s-"+st.value:"");
+    row.appendChild(nm);row.appendChild(st);row.appendChild(a);row.appendChild(b);box.appendChild(row);
+    var r={n:x.n,block:block,st:st,a:a,b:b,kg:!!x.kg,row:row};rows.push(r);mine.push(r);
+  });
+}
+function renderDay(){
+  var s=sel,n=dayIndex(s),t=todayS();
+  $("day-date").value=s;
+  var p=planFor(s),off=isOff(s);
+  var editable=parse(s)<=parse(t);
+  var saved=state.sessions[s]||null;
+  dirty=false;rows=[];habitBoxes={};
+
+  var hero=$("hero");clear(hero);hero.className="hero"+(off?" off":"");
+  hero.appendChild(el("span","eyebrow",fmt(s,true)+(s===t?" · today":(parse(s)<parse(t)?" · past":" · upcoming"))));
+  if(inBreak(s)){hero.appendChild(el("div","big","Rest week"));hero.appendChild(el("p",null,"No work, no training. Resumes "+fmt(addDays(state.brk.to,1),true)+" at Day "+(dayIndex(addDays(state.brk.to,1))+1)+"."))}
+  else if(n<0){hero.appendChild(el("div","big","Day 1 in "+(-n)+(n===-1?" day":" days")));hero.appendChild(el("p",null,"Preview: "+p.c.name))}
+  else if(n>48){hero.appendChild(el("div","big","Day "+(n+1)));hero.appendChild(el("p",null,"After the 49 days · "+p.c.name))}
+  else{
+    hero.appendChild(el("div","big","Day "+(n+1)+" of 49"));
+    hero.appendChild(el("p",null,PHASES[phaseIdx(n)].name+" block · cycle day "+((n%7)+1)+" · "+p.c.name));
+    if(!off){var bar=el("div","bar"),fill=el("i");fill.style.width=Math.round((n+1)/49*100)+"%";bar.appendChild(fill);hero.appendChild(bar)}
+  }
+  var tg=el("div","actions");
+  if(off)tg.appendChild(el("span","pill",inBreak(s)?"Rest week: no work, no training":offReason(s)+": no work prep today"));
+  var tb=el("button","btn ghost small",off?"Count as a working day":"Mark as a day off");tb.type="button";
+  tb.addEventListener("click",function(){toggleOff(s)});tg.appendChild(tb);hero.appendChild(tg);
+
+  $("day-hint").textContent=editable
+    ?"Log each activity on its own. Choose Done, Partial or Skipped and add what you actually did. Changes save automatically."
+    :"Plan only. Logging opens on the day itself.";
+  var box=$("day-plan");clear(box);
+  renderBlock(box,"Morning block",p.am,"am",saved,editable);
+  renderBlock(box,"Workout",p.pm,"pm",saved,editable);
+  if(!p.pm.length)box.appendChild(el("p","muted",inBreak(s)?"Rest week. Nothing planned, nothing to log.":"Full rest day. No workout today."));
+  renderBlock(box,"Personal growth",p.daily,"daily",saved,editable);
+
+  var hb=$("day-habits");clear(hb);
+  var hs=[["sleep","In bed by 23:00"]];
+  if(!off)hs.unshift(["shoes","Shoes brushed"],["iron","Clothes ironed"]);
+  if(inBreak(s))hs=[];
+  hs.forEach(function(h){
+    var lb=el("label"),i=el("input");i.type="checkbox";i.disabled=!editable;i.checked=!!(saved&&saved.habits&&saved.habits[h[0]]);
+    i.addEventListener("change",markDirty);habitBoxes[h[0]]=i;lb.appendChild(i);lb.appendChild(el("span",null,h[1]));hb.appendChild(lb);
+  });
+  var en=$("day-energy"),nt=$("day-notes");
+  en.disabled=nt.disabled=!editable;
+  en.value=saved&&saved.energy?String(saved.energy):"";nt.value=saved?saved.notes||"":"";
+  setMsg(saved?"Saved earlier. Edits save automatically.":"");
+  fillTable($("day-tt"),timetableFor(s));
+}
+$("day-energy").addEventListener("change",markDirty);
+$("day-notes").addEventListener("input",markDirty);
+
+/* ---------- plan tab ---------- */
+function renderGrid(){
+  var g=$("grid49");clear(g);
+  for(var i=0;i<7;i++){g.appendChild(el("small","gh",parse(addDays(state.start,i)).toLocaleDateString("en-GB",{weekday:"short"})))}
+  var total=rawIndex(dateOfDay(48))+1;
+  for(var r=0;r<total;r++){
+    var d=addDays(state.start,r),c=cycleFor(d),brk=inBreak(d),n=dayIndex(d);
+    var b=el("button","cell"+(brk?" brk":" p"+Math.max(0,phaseIdx(n)))+(d===todayS()?" today":"")+(isOff(d)?" dayoff":""));
+    b.type="button";
+    b.setAttribute("aria-label",(brk?"Rest week, ":("Day "+(n+1)+", "))+fmt(d,true)+", "+c.name);
+    b.appendChild(el("b",null,String(parse(d).getDate())));
+    b.appendChild(el("small",null,ABBR[c.key]));
+    if(parse(d).getDate()===1||r===0)b.appendChild(el("small","mo",parse(d).toLocaleDateString("en-GB",{month:"short"})));
+    if(state.sessions[d])b.appendChild(el("i"));
+    (function(dd){b.addEventListener("click",function(){selectDate(dd,true)})})(d);
+    g.appendChild(b);
+  }
+}
+function renderPlan(){
+  var p=$("phases");clear(p);var n=planN(todayS());
+  PHASES.forEach(function(ph,i){
+    var d=el("div","phase"+(n>=ph.from&&n<=ph.to?" now":""));
+    d.appendChild(el("h3",null,ph.name));
+    d.appendChild(el("span","small muted","Days "+(ph.from+1)+"–"+(ph.to+1)+" · "+fmt(dateOfDay(ph.from))+" to "+fmt(dateOfDay(ph.to))));
+    d.appendChild(el("p","small",ph.note));p.appendChild(d);
+  });
+  $("start-date").value=state.start;
+  var ol=$("offlist");clear(ol);
+  var sundays=[],hols=[];
+  for(var i=0;i<49;i++){var d=dateOfDay(i);if(HOLIDAYS_KE[d])hols.push(d);else if(parse(d).getDay()===0)sundays.push(d)}
+  hols.forEach(function(d){var li=el("li");li.appendChild(el("span",null,HOLIDAYS_KE[d]));li.appendChild(el("span","t",fmt(d)));ol.appendChild(li)});
+  var li=el("li");li.appendChild(el("span",null,"Sundays"));li.appendChild(el("span","t",sundays.map(function(d){return parse(d).getDate()+" "+parse(d).toLocaleDateString("en-GB",{month:"short"})}).join(", ")));ol.appendChild(li);
+  var am="Morning block: planks + wall-lean seat";
+  fillTable($("tt-work"),ttRows("work",am,"Workout, 60 min",true));
+  fillTable($("tt-sat"),ttRows("sat",am,"Workout, 60 min",false));
+  fillTable($("tt-off"),ttRows("off",am,"Workout, 60 min",true));
+  $("brk-from").value=brkOn()?state.brk.from:"";$("brk-to").value=brkOn()?state.brk.to:"";
+  if(brkOn()){var rd=addDays(state.brk.to,1);$("brk-note").textContent="Resumes "+fmt(rd,true)+" at Day "+(dayIndex(rd)+1)+". The 49 days now end on "+fmt(dateOfDay(48),true)+".";}
+  else $("brk-note").textContent="No rest week set. The 49 days end on "+fmt(dateOfDay(48),true)+".";
+  $("start-note").textContent=parse(state.start).getDay()===2?"":"Your week runs Tuesday to Monday, so Day 1 should be a Tuesday.";
+}
+function setBreak(f,t){flushNow();state.brk={from:f,to:t};saveSettings();renderAll()}
+$("brk-from").addEventListener("change",function(){setBreak($("brk-from").value,$("brk-to").value)});
+$("brk-to").addEventListener("change",function(){setBreak($("brk-from").value,$("brk-to").value)});
+$("brk-clear").addEventListener("click",function(){setBreak("","")});
+$("start-edit").addEventListener("click",function(){var i=$("start-date");i.disabled=false;i.focus()});
+$("start-date").addEventListener("change",function(e){
+  var v=e.target.value;if(!v)return;
+  flushNow();state.start=v;saveSettings();renderAll();
+  $("start-date").disabled=true;
+});
+
+/* ---------- history tab ---------- */
+function allExercises(){
+  var seen={},list=[];
+  function add(x,flag){if(!seen[x.n]){seen[x.n]=1;list.push({n:x.n,goal:flag})}}
+  CYCLE.forEach(function(c){c.am.forEach(function(x){add(x,x!==READ)});c.pm.forEach(function(x){add(x,true)})});
+  HOLDS.forEach(function(h){add(h,true)});
+  add(READ,false);add(GROW,false);
+  return list;
+}
+function renderHistory(){
+  var stats={};
+  Object.keys(state.sessions).sort().forEach(function(k){
+    (state.sessions[k].ex||[]).forEach(function(e){
+      var s=stOf(e);if(!s)return;
+      var m=stats[e.n]||(stats[e.n]={done:0,part:0,skip:0,last:""});
+      m[s]++;if(e.d)m.last=e.d;
+    });
+  });
+  var list=allExercises(),goalN=0,goalDone=0;
+  var t=$("act-table");clear(t);
+  var head=el("tr");["Activity","Done","Partial","Skipped","Last actual"].forEach(function(x){head.appendChild(el("th",null,x))});t.appendChild(head);
+  list.forEach(function(x){
+    var m=stats[x.n]||{done:0,part:0,skip:0,last:""};
+    if(x.goal){goalN++;if(m.done>0)goalDone++}
+    var tr=el("tr");tr.appendChild(el("td",null,x.n));
+    [m.done,m.part,m.skip].forEach(function(v){tr.appendChild(el("td",null,String(v)))});
+    tr.appendChild(el("td","muted",m.last||"–"));t.appendChild(tr);
+  });
+  $("goal-text").textContent=goalDone+" of "+goalN+" exercises done at least once. Goal: all of them by Day 21 ("+fmt(dateOfDay(20))+").";
+  $("goal-bar").style.width=Math.round(goalDone/goalN*100)+"%";
+
+  var h=$("hist");clear(h);
+  var keys=Object.keys(state.sessions).sort().reverse().slice(0,14);
+  if(!keys.length){h.appendChild(el("p","muted","No sessions yet. Your first one will show here."));return}
+  keys.forEach(function(k){
+    var s=state.sessions[k],row=el("div","h"),info=el("div");
+    info.appendChild(el("b",null,fmt(k)));
+    var c={done:0,part:0,skip:0};(s.ex||[]).forEach(function(e){var v=stOf(e);if(v)c[v]++});
+    info.appendChild(el("div","small muted",(s.typeName||"Session")+(s.off?" · day off":"")+" · "+c.done+" done, "+c.part+" partial, "+c.skip+" skipped"));
+    if(s.notes)info.appendChild(el("div","small",s.notes));
+    var open=el("button","btn ghost small","Open");open.type="button";open.addEventListener("click",function(){selectDate(k,true)});
+    row.appendChild(info);row.appendChild(open);h.appendChild(row);
+  });
+}
+
+/* ---------- progress tab ---------- */
+var armed=null;
+function twoStep(btn,fn){
+  btn.addEventListener("click",function(){
+    if(armed===btn){fn();armed=null;return}
+    armed=btn;btn.textContent="Sure?";
+    setTimeout(function(){if(armed===btn){armed=null;btn.textContent="Delete"}},3000);
+  });
+}
+function num(id){var v=$(id).value;return v===""?null:Number(v)}
+$("ci-save").addEventListener("click",function(){
+  var d=$("ci-date").value;if(!d){$("ci-msg").textContent="Pick a date first.";return}
+  var doc={date:d,kg:num("ci-kg"),push:num("ci-push"),pull:num("ci-pull"),plank:num("ci-plank"),wall:num("ci-wall"),hang:num("ci-hang"),ts:Date.now()};
+  if(doc.kg==null&&doc.push==null&&doc.pull==null&&doc.plank==null&&doc.wall==null&&doc.hang==null){$("ci-msg").textContent="Enter at least one number.";return}
+  $("ci-msg").textContent="Saving…";
+  store.put("checkins",d,doc).then(function(){
+    state.checkins[d]=doc;$("ci-msg").textContent="Saved "+fmt(d)+".";
+    ["ci-kg","ci-push","ci-pull","ci-plank","ci-wall","ci-hang"].forEach(function(i){$(i).value=""});
+    renderProgress();renderStats();
+  }).catch(function(){$("ci-msg").textContent="Could not save. You may only have view access."});
+});
+function svgEl(name,attrs){var e=document.createElementNS("http://www.w3.org/2000/svg",name);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
+function renderChart(){
+  var box=$("chart");clear(box);
+  var pts=Object.keys(state.checkins).sort().filter(function(k){return state.checkins[k].kg!=null}).map(function(k){return{d:k,kg:state.checkins[k].kg}});
+  if(!pts.length){box.appendChild(el("p","muted","No weigh-ins yet. Your baseline is the first point on this chart."));return}
+  var W=340,H=170,L=38,R=14,T=14,B=28;
+  var min=Math.min.apply(null,pts.map(function(p){return p.kg})),max=Math.max.apply(null,pts.map(function(p){return p.kg}));
+  if(max-min<2){min-=1;max+=1}
+  var pd=(max-min)*0.15;min=Math.floor((min-pd)*2)/2;max=Math.ceil((max+pd)*2)/2;
+  var t0=parse(pts[0].d).getTime(),t1=parse(pts[pts.length-1].d).getTime();
+  function X(p){return pts.length===1?(L+(W-L-R)/2):L+(parse(p.d).getTime()-t0)/(t1-t0)*(W-L-R)}
+  function Y(v){return T+(1-(v-min)/(max-min))*(H-T-B)}
+  var svg=svgEl("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Weight over time"});
+  [min,(min+max)/2,max].forEach(function(v){
+    svg.appendChild(svgEl("line",{"class":"ax",x1:L,x2:W-R,y1:Y(v),y2:Y(v)}));
+    var tx=svgEl("text",{x:L-6,y:Y(v)+4,"text-anchor":"end"});tx.textContent=(Math.round(v*10)/10)+"";svg.appendChild(tx);
+  });
+  if(pts.length>1)svg.appendChild(svgEl("polyline",{"class":"ln",points:pts.map(function(p){return X(p).toFixed(1)+","+Y(p.kg).toFixed(1)}).join(" ")}));
+  pts.forEach(function(p,i){svg.appendChild(svgEl("circle",{"class":"pt",cx:X(p),cy:Y(p.kg),r:i===pts.length-1?5:3.5}))});
+  var a=svgEl("text",{x:pts.length===1?L:X(pts[0]),y:H-8,"text-anchor":"start"});a.textContent=fmt(pts[0].d).replace(/^\w+ /,"");svg.appendChild(a);
+  if(pts.length>1){var b=svgEl("text",{x:W-R,y:H-8,"text-anchor":"end"});b.textContent=fmt(pts[pts.length-1].d).replace(/^\w+ /,"");svg.appendChild(b)}
+  box.appendChild(svg);
+  var diff=pts[pts.length-1].kg-pts[0].kg;
+  box.appendChild(el("p","small muted",pts.length>1?("Change since first weigh-in: "+(diff>0?"+":"")+(Math.round(diff*10)/10)+" kg"):"First weigh-in saved. The next one is due in 14 days."));
+}
+function renderProgress(){
+  var nc=nextCheckin();
+  $("next-checkin").textContent=nc.first?"Baseline check-in: do it as soon as you can, same time of day, before eating.":"Next check-in due "+fmt(nc.date,true)+". Weigh in at the same time each time, before eating.";
+  renderChart();
+  var t=$("ci-table");clear(t);
+  var keys=Object.keys(state.checkins).sort().reverse();
+  var head=el("tr");["Date","kg","Push-ups","Pull-ups","Plank s","Wall s","Hang s",""].forEach(function(x){head.appendChild(el("th",null,x))});t.appendChild(head);
+  if(!keys.length){var tr=el("tr"),td=el("td","muted","No check-ins yet.");td.colSpan=8;tr.appendChild(td);t.appendChild(tr);return}
+  keys.forEach(function(k){
+    var c=state.checkins[k],tr=el("tr");
+    tr.appendChild(el("td",null,fmt(k)));
+    [c.kg,c.push,c.pull,c.plank,c.wall,c.hang].forEach(function(v){tr.appendChild(el("td",null,v==null?"–":String(v)))});
+    var td=el("td"),dl=el("button","btn ghost small","Delete");dl.type="button";
+    twoStep(dl,function(){store.del("checkins",k).then(function(){delete state.checkins[k];renderProgress();renderStats()})});
+    td.appendChild(dl);tr.appendChild(td);t.appendChild(tr);
+  });
+}
+
+function renderAll(){renderDay();renderStrip();renderGrid();renderPlan();renderHistory();renderProgress()}
+
+/* ---------- backup ---------- */
+function backupObj(){return{app:"STEADY",v:1,exported:new Date().toISOString(),settings:{start:state.start,over:state.over,brk:state.brk},sessions:state.sessions,checkins:state.checkins}}
+$("bk-copy").addEventListener("click",function(){
+  var t=JSON.stringify(backupObj()),ta=$("bk-text");ta.value=t;ta.select();
+  function manual(){$("bk-msg").textContent="Select the text above and copy it."}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){$("bk-msg").textContent="Backup copied."}).catch(manual)}else manual();
+});
+$("bk-download").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify(backupObj(),null,1)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="steady-backup-"+todayS()+".json";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  $("bk-msg").textContent="Backup file saved to your downloads.";
+});
+$("bk-file").addEventListener("change",function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){$("bk-text").value=String(r.result);$("bk-msg").textContent="File loaded. Tap Restore to use it."};
+  r.onerror=function(){$("bk-msg").textContent="Could not read that file."};r.readAsText(f);
+});
+var rArmed=false;
+$("bk-restore").addEventListener("click",function(){
+  var b=$("bk-restore");
+  if(!rArmed){rArmed=true;b.textContent="Replace my data?";setTimeout(function(){rArmed=false;b.textContent="Restore"},4000);return}
+  rArmed=false;b.textContent="Restore";
+  var o;try{o=JSON.parse($("bk-text").value)}catch(err){o=null}
+  if(!o||o.app!=="STEADY"||typeof o.sessions!=="object"||typeof o.checkins!=="object"){$("bk-msg").textContent="That is not a STEADY backup.";return}
+  try{
+    localStorage.setItem("ssl:sessions",JSON.stringify(o.sessions||{}));
+    localStorage.setItem("ssl:checkins",JSON.stringify(o.checkins||{}));
+    localStorage.setItem("ssl:settings",JSON.stringify(o.settings||{}));
+  }catch(err){$("bk-msg").textContent="This browser would not let me save. Check that storage is allowed.";return}
+  location.reload();
+});
+
+/* ---------- boot ---------- */
+$("ci-date").value=todayS();
+loadLocalSettings();
+store=makeLocal();
+renderAll();showTab(location.hash.slice(1));
+function wire(s){
+  s.watch("sessions",function(o){state.sessions=o||{};if(!writing&&!dirty){renderStrip();renderGrid();renderHistory()}});
+  s.watch("checkins",function(o){state.checkins=o||{};renderProgress();renderStats()});
+}
+wire(store);
+if(window.claude&&window.claude.use){
+  window.claude.use("db").then(function(db){
+    if(!db){$("dbnote").textContent="Saved on this device. Back up from the Progress tab.";return}
+    store=makeDb(db);wire(store);
+    $("dbnote").textContent="Saved to the page, so it follows you across devices.";
+    var sref=db.doc("settings/main");dbSettings=sref;
+    sref.onSnapshot(function(snap){
+      var d=snap.exists?snap.data():null;
+      if(d){
+        var ch=false;
+        if(d.start&&d.start!==state.start){state.start=d.start;ch=true}
+        if(d.over&&JSON.stringify(d.over)!==JSON.stringify(state.over)){state.over=d.over;ch=true}
+        if(d.brk&&JSON.stringify(d.brk)!==JSON.stringify(state.brk)){state.brk=d.brk;ch=true}
+        if(ch&&!dirty&&!writing){renderAll()}
+      }
+    },function(){});
+  }).catch(function(){$("dbnote").textContent="Saved on this device. Back up from the Progress tab."});
+}else{$("dbnote").textContent="Saved on this device. Back up from the Progress tab."}
+})();
+</script>
+</body></html>
