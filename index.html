@@ -308,6 +308,24 @@ svg.chart text{fill:var(--muted);font:11px var(--body)}
     </div>
     <div class="card"><h3>Weight</h3><div id="chart"></div></div>
     <div class="card"><h3>Check-in history</h3><div class="scroll"><table id="ci-table"></table></div></div>
+    <div class="card" id="sync-card">
+      <h2>Sync between devices</h2>
+      <p class="muted small" id="sy-intro">Saves your logs to a private file (a secret Gist) in your own GitHub account, so your phone and laptop stay the same. Free. Do these steps once per device.</p>
+      <div id="sy-off">
+        <ol class="small muted" style="margin:0 0 8px 18px;padding:0;line-height:1.6">
+          <li>Open <a href="https://github.com/settings/tokens/new?description=STEADY%20sync&amp;scopes=gist" target="_blank" rel="noopener">this GitHub token page</a> and sign in.</li>
+          <li>Leave only <b>gist</b> ticked. Set Expiration to the longest you are given, then tap Generate token.</li>
+          <li>Copy the token (it starts with ghp_) and paste it below. Use the same token on every device.</li>
+        </ol>
+        <label>GitHub token<input type="password" id="sy-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_..."></label>
+        <div class="actions"><button class="btn" id="sy-connect" type="button">Connect and sync</button></div>
+      </div>
+      <div id="sy-on" hidden>
+        <div class="actions"><button class="btn" id="sy-now" type="button">Sync now</button><button class="btn ghost" id="sy-off-btn" type="button">Disconnect this device</button></div>
+      </div>
+      <p class="small muted" id="sy-msg" aria-live="polite"></p>
+      <p class="small muted">The token stays in this browser only. Anyone who uses this browser could use it, so connect only devices you trust. Disconnecting does not delete your synced file.</p>
+    </div>
     <div class="card">
       <h2>Backup and move</h2>
       <p class="muted small">Your data lives in this browser on this device. Back it up now and then. Use the same steps to move to a new phone or browser.</p>
@@ -436,16 +454,19 @@ function timetableFor(s){
 
 /* ---------- storage ---------- */
 var store=null, dbSettings=null;
+var onLocalChange=function(){};
 function makeLocal(){
   var mem={};
   function rd(k){try{var v=localStorage.getItem("ssl:"+k);return v?JSON.parse(v):(mem[k]||{})}catch(e){return mem[k]||{}}}
   function wr(k,v){mem[k]=v;try{localStorage.setItem("ssl:"+k,JSON.stringify(v))}catch(e){}}
+  function tomb(k,id){var t=rd("tomb");t[k+"/"+id]=Date.now();wr("tomb",t)}
   var subs={};
   function fire(k){(subs[k]||[]).forEach(function(f){f(rd(k))})}
   return{
     watch:function(k,cb){(subs[k]=subs[k]||[]).push(cb);cb(rd(k))},
-    put:function(k,id,data){var o=rd(k);o[id]=data;wr(k,o);fire(k);return Promise.resolve()},
-    del:function(k,id){var o=rd(k);delete o[id];wr(k,o);fire(k);return Promise.resolve()}
+    put:function(k,id,data){var o=rd(k),d={};for(var x in data)d[x]=data[x];d._t=Date.now();o[id]=d;wr(k,o);fire(k);onLocalChange();return Promise.resolve()},
+    del:function(k,id){var o=rd(k);delete o[id];wr(k,o);tomb(k,id);fire(k);onLocalChange();return Promise.resolve()},
+    reload:function(){fire("sessions");fire("checkins")}
   };
 }
 function makeDb(db){
@@ -456,8 +477,9 @@ function makeDb(db){
   };
 }
 function saveSettings(){
-  var v={start:state.start,over:state.over,brk:state.brk};
+  var v={start:state.start,over:state.over,brk:state.brk,_t:Date.now()};
   try{localStorage.setItem("ssl:settings",JSON.stringify(v))}catch(e){}
+  onLocalChange();
   if(dbSettings)dbSettings.set(v).catch(function(){});
 }
 function loadLocalSettings(){
@@ -848,6 +870,127 @@ $("bk-restore").addEventListener("click",function(){
   location.reload();
 });
 
+
+/* ---------- sync (private GitHub Gist) ---------- */
+var SY={fname:"steady-sync.json",desc:"STEADY sync",busy:false,again:false,timer:null};
+function syCfg(){try{return JSON.parse(localStorage.getItem("ssl:sync")||"null")||{}}catch(e){return{}}}
+function sySetCfg(c){try{localStorage.setItem("ssl:sync",JSON.stringify(c))}catch(e){}}
+function syMsg(t){var m=$("sy-msg");if(m)m.textContent=t}
+function syShow(){var on=!!syCfg().token;$("sy-off").hidden=on;$("sy-on").hidden=!on}
+function stable(v){
+  if(v&&typeof v==="object"){
+    if(Array.isArray(v))return"["+v.map(stable).join(",")+"]";
+    return"{"+Object.keys(v).sort().map(function(k){return JSON.stringify(k)+":"+stable(v[k])}).join(",")+"}";
+  }
+  return JSON.stringify(v);
+}
+function tOf(d){return d&&typeof d._t==="number"?d._t:0}
+function mergeColl(name,L,R,tombL,tombR){
+  var out={},tomb={},ids={},k;
+  [L,R].forEach(function(o){for(k in o)ids[k]=1});
+  for(k in ids){
+    var key=name+"/"+k,a=L[k],b=R[k];
+    var tt=Math.max(tombL[key]||0,tombR[key]||0);
+    var pick=a&&b?(tOf(b)>tOf(a)?b:a):(a||b);
+    if(tt>0&&tt>=tOf(pick)){tomb[key]=tt}else{out[k]=pick}
+  }
+  [tombL,tombR].forEach(function(tb){for(var key in tb){if(key.indexOf(name+"/")===0&&!(key.slice(name.length+1) in ids)){tomb[key]=Math.max(tomb[key]||0,tb[key])}}});
+  return{out:out,tomb:tomb};
+}
+function localSnap(){
+  var rd=function(k){try{return JSON.parse(localStorage.getItem("ssl:"+k)||"null")||{}}catch(e){return{}}};
+  var st=rd("settings");
+  return{sessions:rd("sessions"),checkins:rd("checkins"),tomb:rd("tomb"),settings:{start:st.start||state.start,over:st.over||state.over||{},brk:st.brk||state.brk,_t:tOf(st)}};
+}
+function mergeSnap(L,R){
+  R=R||{};var rs=R.sessions||{},rc=R.checkins||{},rt=R.tomb||{};
+  var a=mergeColl("sessions",L.sessions,rs,L.tomb,rt),b=mergeColl("checkins",L.checkins,rc,L.tomb,rt);
+  var tomb={};for(var k in a.tomb)tomb[k]=a.tomb[k];for(k in b.tomb)tomb[k]=b.tomb[k];
+  var rset=R.settings&&R.settings.start?R.settings:null;
+  var set=rset&&tOf(rset)>tOf(L.settings)?rset:L.settings;
+  return{app:"STEADY",v:2,sessions:a.out,checkins:b.out,tomb:tomb,settings:set};
+}
+function applyMerged(M){
+  try{
+    localStorage.setItem("ssl:sessions",JSON.stringify(M.sessions));
+    localStorage.setItem("ssl:checkins",JSON.stringify(M.checkins));
+    localStorage.setItem("ssl:tomb",JSON.stringify(M.tomb));
+    localStorage.setItem("ssl:settings",JSON.stringify(M.settings));
+  }catch(e){return false}
+  var set=M.settings,ch=false;
+  if(set.start&&set.start!==state.start){state.start=set.start;ch=true}
+  if(stable(set.over||{})!==stable(state.over||{})){state.over=set.over||{};ch=true}
+  if(set.brk&&stable(set.brk)!==stable(state.brk)){state.brk=set.brk;ch=true}
+  return ch;
+}
+function gh(method,path,token,body){
+  return fetch("https://api.github.com"+path,{method:method,headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}).then(function(r){
+    if(r.status===401||r.status===403){var e=new Error("auth");e.auth=true;throw e}
+    if(!r.ok){var e2=new Error("http "+r.status);throw e2}
+    return r.json();
+  });
+}
+function readFile(g,token){
+  var f=g.files&&g.files[SY.fname];if(!f)return Promise.resolve(null);
+  var p=f.truncated&&f.raw_url?fetch(f.raw_url).then(function(r){return r.text()}):Promise.resolve(f.content);
+  return p.then(function(t){try{var o=JSON.parse(t);return o&&o.app==="STEADY"?o:null}catch(e){return null}});
+}
+function findGist(token){
+  return gh("GET","/gists?per_page=100",token).then(function(list){
+    for(var i=0;i<list.length;i++){if(list[i].files&&list[i].files[SY.fname])return list[i].id}
+    return null;
+  });
+}
+function doSync(manual){
+  var cfg=syCfg();if(!cfg.token)return Promise.resolve();
+  if(SY.busy){SY.again=true;return Promise.resolve()}
+  SY.busy=true;SY.again=false;syMsg("Syncing...");
+  var token=cfg.token,gid=cfg.gistId;
+  var getId=gid?Promise.resolve(gid):findGist(token);
+  return getId.then(function(id){
+    var remote=id?gh("GET","/gists/"+id,token).then(function(g){return readFile(g,token)}):Promise.resolve(null);
+    return remote.then(function(R){
+      var L=localSnap(),M=mergeSnap(L,R);
+      var ch=applyMerged(M);
+      if(store&&store.reload)store.reload();
+      if(ch)renderAll();
+      var payload=JSON.parse(JSON.stringify(M));payload.updated=new Date().toISOString();
+      var need=!R||stable({s:M.sessions,c:M.checkins,t:M.tomb,e:M.settings})!==stable({s:R.sessions||{},c:R.checkins||{},t:R.tomb||{},e:R.settings||{}});
+      if(!need)return id;
+      var files={};files[SY.fname]={content:JSON.stringify(payload)};
+      if(id)return gh("PATCH","/gists/"+id,token,{files:files}).then(function(){return id});
+      return gh("POST","/gists",token,{description:SY.desc,public:false,files:files}).then(function(g){return g.id});
+    });
+  }).then(function(id){
+    var c=syCfg();c.gistId=id;c.last=Date.now();sySetCfg(c);
+    syMsg("Synced at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+".");
+  }).catch(function(e){
+    if(e&&e.auth){syMsg("GitHub did not accept the token. Check it is the gist token and has not expired.")}
+    else syMsg("Could not reach GitHub. Your data is safe on this device and will sync next time.");
+  }).then(function(){SY.busy=false;if(SY.again){SY.again=false;setTimeout(function(){doSync()},300)}});
+}
+onLocalChange=function(){
+  if(!syCfg().token)return;
+  clearTimeout(SY.timer);SY.timer=setTimeout(function(){doSync()},1500);
+};
+$("sy-connect").addEventListener("click",function(){
+  var t=$("sy-token").value.trim();
+  if(!t){syMsg("Paste your GitHub token first.");return}
+  sySetCfg({token:t});$("sy-token").value="";syShow();doSync(true);
+});
+$("sy-now").addEventListener("click",function(){doSync(true)});
+var syArmed=false;
+$("sy-off-btn").addEventListener("click",function(){
+  var b=$("sy-off-btn");
+  if(!syArmed){syArmed=true;b.textContent="Tap again to disconnect";setTimeout(function(){syArmed=false;b.textContent="Disconnect this device"},4000);return}
+  syArmed=false;b.textContent="Disconnect this device";
+  try{localStorage.removeItem("ssl:sync")}catch(e){}
+  syShow();syMsg("Disconnected. Your data stays on this device.");
+});
+if(window.claude){$("sync-card").hidden=true}
+syShow();
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&syCfg().token)doSync()});
+
 /* ---------- boot ---------- */
 $("ci-date").value=todayS();
 loadLocalSettings();
@@ -876,6 +1019,7 @@ if(window.claude&&window.claude.use){
     },function(){});
   }).catch(function(){$("dbnote").textContent="Saved on this device. Back up from the Progress tab."});
 }else{$("dbnote").textContent="Saved on this device. Back up from the Progress tab."}
+if(!window.claude&&syCfg().token)doSync();
 })();
 </script>
 </body></html>
